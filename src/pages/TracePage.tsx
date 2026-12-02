@@ -245,6 +245,23 @@ export function TracePage({
                   className="outline compact"
                   onClick={() => {
                     downloadBatchReportApi(matchedBatch.code)
+                      .catch(() => {
+                        const fallback = {
+                          WARNING:
+                            'SAMPLE DEMONSTRATION DATA — Not a genuine laboratory verification',
+                          batchCode: matchedBatch.code,
+                          product: matchedProduct?.name || matchedBatch.skuCode,
+                          sku: matchedBatch.skuCode,
+                          mfgDate: matchedBatch.mfgDate,
+                          bestBeforeDate: matchedBatch.expiryDate,
+                          oilSupplier: matchedBatch.oilBatch,
+                          oilPressingDate: matchedBatch.oilPressingDate,
+                          labReport: matchedBatch.lab,
+                        }
+                        return new Blob([JSON.stringify(fallback, null, 2)], {
+                          type: 'application/json;charset=utf-8',
+                        })
+                      })
                       .then((blob) => {
                         const url = URL.createObjectURL(blob)
                         const a = document.createElement('a')
@@ -255,7 +272,6 @@ export function TracePage({
                         a.remove()
                         URL.revokeObjectURL(url)
                       })
-                      .catch(() => {})
                   }}
                 >
                   Download NABL Report

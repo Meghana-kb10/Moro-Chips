@@ -115,11 +115,30 @@ export function CartDrawer({
       onApplyPromo(code)
       setCouponInput('')
     } catch (err) {
-      const msg =
-        err instanceof ApiError
-          ? err.message
-          : 'Try QR100-MORO, PREPAID40, or MORO10.'
-      setCouponErr(msg)
+      if (err instanceof ApiError && err.code === 'API_UNCONFIGURED') {
+        const minMap: Record<string, number> = {
+          'QR100-MORO': 750,
+          PREPAID40: 699,
+          MORO10: 499,
+        }
+        const minOrder = minMap[code]
+        if (minOrder !== undefined) {
+          if (subtotal >= minOrder) {
+            onApplyPromo(code)
+            setCouponInput('')
+          } else {
+            setCouponErr(`${code} requires minimum subtotal of ${money(minOrder)}.`)
+          }
+        } else {
+          setCouponErr('Try QR100-MORO, PREPAID40, or MORO10.')
+        }
+      } else {
+        const msg =
+          err instanceof ApiError
+            ? err.message
+            : 'Try QR100-MORO, PREPAID40, or MORO10.'
+        setCouponErr(msg)
+      }
     } finally {
       setCouponLoading(false)
     }
