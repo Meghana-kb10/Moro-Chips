@@ -250,12 +250,12 @@ export function TracePage({
                           WARNING:
                             'SAMPLE DEMONSTRATION DATA — Not a genuine laboratory verification',
                           batchCode: matchedBatch.code,
-                          product: matchedProduct?.name || matchedBatch.skuCode,
-                          sku: matchedBatch.skuCode,
+                          product: matchedProduct?.name || matchedBatch.productName,
+                          sku: matchedProduct?.skuCode || matchedBatch.batchNumber,
                           mfgDate: matchedBatch.mfgDate,
                           bestBeforeDate: matchedBatch.expiryDate,
-                          oilSupplier: matchedBatch.oilBatch,
-                          oilPressingDate: matchedBatch.oilPressingDate,
+                          oilSupplier: matchedBatch.oilMillLot,
+                          oilPressingDate: matchedBatch.oilPressedDate,
                           labReport: matchedBatch.lab,
                         }
                         return new Blob([JSON.stringify(fallback, null, 2)], {
