@@ -1,0 +1,645 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model addresses {
+  id             String          @id
+  user_id        String
+  recipient_name String
+  phone          String
+  address_line   String
+  city           String
+  state          String
+  state_code     String
+  pincode        String
+  landmark       String?
+  address_type   String          @default("HOME")
+  quality_score  Int             @default(100)
+  is_default     Boolean         @default(false)
+  created_at     DateTime        @default(now())
+  users          users           @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  subscriptions  subscriptions[]
+
+  @@index([user_id, pincode])
+}
+
+model audit_logs {
+  id              String   @id
+  user_id         String?
+  action          String
+  entity_type     String
+  entity_id       String
+  previous_values Json?
+  new_values      Json?
+  ip_address      String?
+  created_at      DateTime @default(now())
+  users           users?   @relation(fields: [user_id], references: [id])
+
+  @@index([entity_type, entity_id, created_at])
+  @@index([user_id, created_at])
+}
+
+model batch_allocations {
+  id                 String          @id
+  order_item_id      String
+  batch_id           String
+  allocated_quantity Int
+  created_at         DateTime        @default(now())
+  product_batches    product_batches @relation(fields: [batch_id], references: [id])
+  order_items        order_items     @relation(fields: [order_item_id], references: [id], onDelete: Cascade)
+
+  @@index([batch_id])
+  @@index([order_item_id])
+}
+
+model box_tier_configs {
+  id                      String  @id
+  code                    String  @unique
+  name                    String
+  pack_count              Int
+  discount_bps            Int     @default(0)
+  fixed_price_paise       Int?
+  shipping_charge_paise   Int     @default(0)
+  free_shipping_min_paise Int?
+  max_chips_allowed       Int?
+  carton_code             String
+  is_active               Boolean @default(true)
+  sort_order              Int     @default(0)
+}
+
+model cart_items {
+  id          String   @id
+  cart_id     String
+  product_id  String
+  quantity    Int
+  is_box_item Boolean  @default(false)
+  carts       carts    @relation(fields: [cart_id], references: [id], onDelete: Cascade)
+  products    products @relation(fields: [product_id], references: [id])
+
+  @@unique([cart_id, product_id, is_box_item])
+}
+
+model carton_specs {
+  id             String      @id
+  name           String
+  code           String      @unique
+  length         Int
+  width          Int
+  height         Int
+  max_volume_cm3 Int
+  maximum_weight Int
+  empty_weight_g Int         @default(180)
+  cost_paise     Int?
+  packing_rules  Json
+  status         String      @default("ACTIVE")
+  created_at     DateTime    @default(now())
+  shipments      shipments[]
+}
+
+model carts {
+  id          String       @id
+  user_id     String?
+  guest_token String?      @unique
+  box_tier    String?
+  coupon_code String?
+  created_at  DateTime     @default(now())
+  updated_at  DateTime
+  cart_items  cart_items[]
+  users       users?       @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@index([user_id])
+}
+
+model categories {
+  id          String        @id
+  name        String
+  slug        String        @unique
+  description String?
+  image       String?
+  status      ProductStatus @default(ACTIVE)
+  sort_order  Int           @default(0)
+  created_at  DateTime      @default(now())
+  updated_at  DateTime
+  products    products[]
+}
+
+model coupon_redemptions {
+  id             String   @id
+  coupon_id      String
+  user_id        String
+  order_id       String
+  discount_paise Int
+  redeemed_at    DateTime @default(now())
+  coupons        coupons  @relation(fields: [coupon_id], references: [id])
+  orders         orders   @relation(fields: [order_id], references: [id], onDelete: Cascade)
+  users          users    @relation(fields: [user_id], references: [id])
+
+  @@index([coupon_id, user_id])
+}
+
+model coupons {
+  id                     String               @id
+  code                   String               @unique
+  discount_type          DiscountType
+  discount_value         Int
+  minimum_order_paise    Int                  @default(0)
+  maximum_discount_paise Int?
+  usage_limit            Int?
+  per_user_limit         Int                  @default(1)
+  first_order_only       Boolean              @default(false)
+  stackable              Boolean              @default(false)
+  eligible_products      Json?
+  start_date             DateTime
+  expiry_date            DateTime
+  status                 CouponStatus         @default(ACTIVE)
+  created_at             DateTime             @default(now())
+  coupon_redemptions     coupon_redemptions[]
+
+  @@index([code, status])
+}
+
+model customer_complaints {
+  id               String          @id
+  user_id          String
+  order_id         String
+  order_item_id    String?
+  issue_type       String
+  description      String
+  image_urls       Json            @default("[]")
+  resolution_notes String?
+  status           ComplaintStatus @default(SUBMITTED)
+  created_at       DateTime        @default(now())
+  updated_at       DateTime
+  orders           orders          @relation(fields: [order_id], references: [id], onDelete: Cascade)
+  order_items      order_items?    @relation(fields: [order_item_id], references: [id])
+  users            users           @relation(fields: [user_id], references: [id])
+
+  @@index([user_id, status])
+}
+
+model inventory_movements {
+  id              String           @id
+  product_id      String
+  batch_id        String?
+  movement_type   MovementType
+  quantity        Int
+  reference_type  String
+  reference_id    String
+  reason          String
+  created_by      String?
+  created_at      DateTime         @default(now())
+  product_batches product_batches? @relation(fields: [batch_id], references: [id])
+  users           users?           @relation(fields: [created_by], references: [id])
+  products        products         @relation(fields: [product_id], references: [id])
+
+  @@index([batch_id, created_at])
+  @@index([product_id, created_at])
+}
+
+model lab_reports {
+  id                  String             @id
+  batch_id            String
+  laboratory_name     String
+  report_reference    String
+  testing_date        DateTime           @db.Date
+  report_file_url     String
+  test_results        Json
+  is_sample_report    Boolean            @default(true)
+  verification_status VerificationStatus @default(PENDING)
+  approved_by         String?
+  replaces_report_id  String?
+  created_at          DateTime           @default(now())
+  users               users?             @relation(fields: [approved_by], references: [id])
+  product_batches     product_batches    @relation(fields: [batch_id], references: [id], onDelete: Cascade)
+
+  @@index([batch_id, verification_status])
+}
+
+model loyalty_transactions {
+  id           String   @id
+  user_id      String
+  delta_points Int
+  reason       String
+  reference_id String?
+  created_at   DateTime @default(now())
+  users        users    @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@index([user_id, created_at])
+}
+
+model order_items {
+  id                  String                @id
+  order_id            String
+  product_id          String
+  quantity            Int
+  unit_price_paise    Int
+  discount_paise      Int                   @default(0)
+  hsn_code_snapshot   String
+  gst_rate_snapshot   Int
+  gst_paise           Int
+  line_total_paise    Int
+  batch_allocations   batch_allocations[]
+  customer_complaints customer_complaints[]
+  orders              orders                @relation(fields: [order_id], references: [id], onDelete: Cascade)
+  products            products              @relation(fields: [product_id], references: [id])
+
+  @@index([order_id])
+}
+
+model orders {
+  id                        String                @id
+  user_id                   String
+  order_number              String                @unique
+  order_type                OrderType             @default(STANDARD)
+  box_tier_code             String?
+  subtotal_paise            Int
+  discount_paise            Int                   @default(0)
+  shipping_paise            Int                   @default(0)
+  cod_fee_paise             Int                   @default(0)
+  tax_paise                 Int
+  total_paise               Int
+  gst_type                  String                @default("IGST")
+  invoice_number            String?               @unique
+  payment_method            PaymentMethod
+  payment_status            PaymentStatus         @default(PENDING)
+  order_status              OrderStatus           @default(ORDER_PLACED)
+  cod_confirm_status        CodConfirmStatus      @default(NOT_REQUIRED)
+  rto_risk_score            Int                   @default(0)
+  shipping_address_snapshot Json
+  qr_source_batch_id        String?
+  reservation_expires_at    DateTime?
+  created_at                DateTime              @default(now())
+  updated_at                DateTime
+  coupon_redemptions        coupon_redemptions[]
+  customer_complaints       customer_complaints[]
+  order_items               order_items[]
+  users                     users                 @relation(fields: [user_id], references: [id])
+  payments                  payments[]
+  shipments                 shipments[]
+
+  @@index([order_status, payment_status])
+  @@index([user_id, created_at])
+}
+
+model payments {
+  id                  String        @id
+  order_id            String
+  provider            String
+  provider_payment_id String
+  amount_paise        Int
+  status              PaymentStatus @default(PENDING)
+  payment_reference   String?
+  metadata            Json?
+  created_at          DateTime      @default(now())
+  orders              orders        @relation(fields: [order_id], references: [id], onDelete: Cascade)
+
+  @@unique([provider, provider_payment_id])
+  @@index([order_id])
+}
+
+model platform_settings {
+  key         String   @id
+  category    String
+  value       Json
+  description String
+  updated_by  String?
+  updated_at  DateTime
+  users       users?   @relation(fields: [updated_by], references: [id])
+
+  @@index([category])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model product_batches {
+  id                  String                @id
+  product_id          String
+  batch_code          String                @unique
+  manufacturing_date  DateTime              @db.Date
+  best_before_date    DateTime              @db.Date
+  produced_quantity   Int
+  available_quantity  Int
+  reserved_quantity   Int                   @default(0)
+  oil_supplier        String
+  oil_lot_number      String
+  oil_pressing_date   DateTime              @db.Date
+  copacker_code       String?
+  status              BatchStatus           @default(PENDING_TESTING)
+  created_at          DateTime              @default(now())
+  updated_at          DateTime
+  batch_allocations   batch_allocations[]
+  inventory_movements inventory_movements[]
+  lab_reports         lab_reports[]
+  products            products              @relation(fields: [product_id], references: [id])
+  qcom_dispatches     qcom_dispatches[]
+  qr_scan_events      qr_scan_events[]
+
+  @@index([product_id, status, best_before_date])
+}
+
+model products {
+  id                     String                @id
+  name                   String
+  slug                   String                @unique
+  sku                    String                @unique
+  category_id            String
+  description            String
+  format                 SnackFormat
+  pack_size_g            Int
+  pack_size              String
+  volume_cm3             Int
+  mrp_paise              Int
+  selling_price_paise    Int
+  cost_paise             Int?
+  hsn_code               String
+  gst_rate               Int                   @default(500)
+  oil_type               OilType
+  oil_spray_pct          Int
+  spice_level            SpiceLevel            @default(MEDIUM)
+  ingredients            Json
+  ingredient_percentages Json?
+  ingredients_verified   Boolean               @default(false)
+  allergens              Json
+  cross_contact_note     String?
+  nutrition              Json
+  nutrition_verified     Boolean               @default(false)
+  dietary_tags           Json                  @default("[]")
+  storage_instructions   String
+  images                 Json
+  low_stock_threshold    Int                   @default(50)
+  is_featured            Boolean               @default(false)
+  status                 ProductStatus         @default(DRAFT)
+  created_at             DateTime              @default(now())
+  updated_at             DateTime
+  cart_items             cart_items[]
+  inventory_movements    inventory_movements[]
+  order_items            order_items[]
+  product_batches        product_batches[]
+  categories             categories            @relation(fields: [category_id], references: [id])
+
+  @@index([category_id, status])
+  @@index([status, oil_type, format])
+}
+
+model qcom_dispatches {
+  id              String          @id
+  platform        String
+  po_number       String
+  city_cluster    String
+  batch_id        String
+  quantity        Int
+  invoice_no      String?
+  dispatched_at   DateTime        @default(now())
+  product_batches product_batches @relation(fields: [batch_id], references: [id])
+
+  @@index([platform, po_number])
+}
+
+model qr_scan_events {
+  id                   String          @id
+  batch_id             String
+  scanned_at           DateTime        @default(now())
+  campaign_source      String?
+  anonymous_session_id String
+  city                 String?
+  product_batches      product_batches @relation(fields: [batch_id], references: [id], onDelete: Cascade)
+
+  @@index([batch_id, scanned_at])
+}
+
+model shipments {
+  id                  String         @id
+  order_id            String
+  courier_name        String
+  awb_number          String?        @unique
+  shipment_status     ShipmentStatus @default(PENDING)
+  tracking_url        String?
+  carton_id           String?
+  billed_weight_g     Int?
+  shipping_cost_paise Int?
+  ndr_count           Int            @default(0)
+  created_at          DateTime       @default(now())
+  updated_at          DateTime
+  carton_specs        carton_specs?  @relation(fields: [carton_id], references: [id])
+  orders              orders         @relation(fields: [order_id], references: [id], onDelete: Cascade)
+
+  @@index([order_id, shipment_status])
+}
+
+model subscriptions {
+  id                 String             @id
+  user_id            String
+  address_id         String?
+  plan_name          String
+  box_tier_code      String
+  frequency          String
+  products           Json
+  amount_paise       Int
+  payment_reference  String?
+  next_delivery_date DateTime           @db.Date
+  status             SubscriptionStatus @default(ACTIVE)
+  created_at         DateTime           @default(now())
+  updated_at         DateTime
+  addresses          addresses?         @relation(fields: [address_id], references: [id])
+  users              users              @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@index([user_id, status])
+}
+
+model users {
+  id                        String                 @id
+  name                      String?
+  phone                     String                 @unique
+  email                     String?                @unique
+  password_hash             String?
+  role                      Role                   @default(CUSTOMER)
+  status                    UserStatus             @default(ACTIVE)
+  loyalty_points            Int                    @default(0)
+  rto_strike_count          Int                    @default(0)
+  referral_code             String?                @unique
+  communication_preferences Json                   @default("{\"sms\": true, \"email\": false, \"whatsapp\": true}")
+  created_at                DateTime               @default(now())
+  updated_at                DateTime
+  addresses                 addresses[]
+  audit_logs                audit_logs[]
+  carts                     carts[]
+  coupon_redemptions        coupon_redemptions[]
+  customer_complaints       customer_complaints[]
+  inventory_movements       inventory_movements[]
+  lab_reports               lab_reports[]
+  loyalty_transactions      loyalty_transactions[]
+  orders                    orders[]
+  platform_settings         platform_settings[]
+  subscriptions             subscriptions[]
+
+  @@index([role, status])
+}
+
+model webhook_events {
+  id                String   @id
+  provider          String
+  external_event_id String
+  event_type        String
+  payload_hash      String
+  processed_at      DateTime @default(now())
+
+  @@unique([provider, external_event_id])
+}
+
+enum BatchStatus {
+  PENDING_TESTING
+  UNDER_TESTING
+  VERIFIED
+  REJECTED
+  QUARANTINED
+  EXPIRED
+}
+
+enum CodConfirmStatus {
+  NOT_REQUIRED
+  PENDING
+  CONFIRMED
+  REJECTED
+  EXPIRED
+}
+
+enum ComplaintStatus {
+  SUBMITTED
+  UNDER_REVIEW
+  APPROVED
+  REJECTED
+  RESOLVED
+}
+
+enum CouponStatus {
+  ACTIVE
+  PAUSED
+  EXPIRED
+}
+
+enum DiscountType {
+  PERCENTAGE
+  FIXED_PAISE
+  FREE_SHIPPING
+}
+
+enum MovementType {
+  PRODUCTION_IN
+  RESERVE
+  RELEASE
+  ALLOCATE_FEFO
+  DISPATCH
+  ADJUSTMENT
+  DAMAGE
+  QUARANTINE
+  RETURN_UNSELLABLE
+}
+
+enum OilType {
+  GROUNDNUT
+  SESAME
+}
+
+enum OrderStatus {
+  ORDER_PLACED
+  PAYMENT_CONFIRMED
+  PROCESSING
+  PACKED
+  SHIPPED
+  OUT_FOR_DELIVERY
+  DELIVERED
+  CANCELLED
+  FAILED_DELIVERY
+  RETURN_INITIATED
+  RETURNED
+  REFUNDED
+}
+
+enum OrderType {
+  STANDARD
+  BYOB
+  SUBSCRIPTION
+}
+
+enum PaymentMethod {
+  UPI
+  CARD
+  NET_BANKING
+  COD
+  PARTIAL_COD
+}
+
+enum PaymentStatus {
+  PENDING
+  INITIATED
+  SUCCESSFUL
+  FAILED
+  REFUNDED
+  PARTIALLY_REFUNDED
+}
+
+enum ProductStatus {
+  DRAFT
+  ACTIVE
+  OUT_OF_STOCK
+  INACTIVE
+}
+
+enum Role {
+  SUPER_ADMIN
+  PRODUCT_MANAGER
+  INVENTORY_MANAGER
+  OPERATIONS_MANAGER
+  MARKETING_MANAGER
+  CUSTOMER_SUPPORT
+  CUSTOMER
+}
+
+enum ShipmentStatus {
+  PENDING
+  AWB_GENERATED
+  PICKUP_SCHEDULED
+  IN_TRANSIT
+  OUT_FOR_DELIVERY
+  DELIVERED
+  NDR_RAISED
+  RTO_INITIATED
+  RTO_DELIVERED
+  CANCELLED
+}
+
+enum SnackFormat {
+  AIR_POPPED_CHIPS
+  BAKED_NAMKEEN
+  ROASTED_SNACKS
+}
+
+enum SpiceLevel {
+  MILD
+  MEDIUM
+  CHATPATA
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  PAUSED
+  CANCELLED
+  PAYMENT_FAILED
+}
+
+enum UserStatus {
+  ACTIVE
+  RESTRICTED
+  INACTIVE
+}
+
+enum VerificationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  SUPERSEDED
+}

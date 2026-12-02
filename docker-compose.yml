@@ -1,0 +1,32 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: moro_chips_postgres
+    environment:
+      POSTGRES_DB: moro_chips
+      POSTGRES_USER: moro
+      POSTGRES_PASSWORD: moro_dev_password
+    ports:
+      - "5442:5432"
+    volumes:
+      - moro_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U moro -d moro_chips"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: moro_chips_redis
+    ports:
+      - "6385:6379"
+    command: redis-server --maxmemory 128mb --maxmemory-policy allkeys-lru
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  moro_pg_data:

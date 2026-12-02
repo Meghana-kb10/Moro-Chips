@@ -1,0 +1,8 @@
+node_modules
+dist
+moro-api
+.env
+.env.*
+!.env.example
+.git
+*.log
