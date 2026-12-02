@@ -2,7 +2,7 @@
 
 > **Zero Palm Oil · 100% Cold-Pressed Savory Snacks · Batch-Level NABL Lab Traceability**
 
-**Live Storefront:** https://moro-snack-commerce.vercel.app
+**Live Storefront:** https://moro-chips-megh16.vercel.app
 
 MORO Chips is a full-stack Indian D2C e-commerce storefront and operations platform for air-popped chips and baked millet namkeens finished in cold-pressed groundnut and white sesame oils.
 
